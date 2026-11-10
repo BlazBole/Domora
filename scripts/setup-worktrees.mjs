@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { git,run } from './instance.mjs';
 export const trackedPaths=['.gitignore','.dockerignore','.env.example','.github','src','prisma','public','scripts','backup','Dockerfile','compose.yaml','compose.razvoj.yaml','compose.dev.example.yaml','package.json','package-lock.json','tsconfig.json','next.config.ts','README.md','NAVODILA.md','NADGRADNJA.md','OKOLJI-IN-GIT.md','01-PRIPRAVI.bat','02-ZAZENI.bat','03-USTAVI.bat','04-VARNOSTNA-KOPIJA.bat','05-NADGRADI-IZ-1.0.bat','06-PRIPRAVI-OKOLJI.bat','07-ZAZENI-RAZVOJ.bat','08-PREVERI-RAZVOJ.bat'];
-export function prepare(root=process.cwd(),target=path.resolve(root,'../Domora-razvoj')){
+export function prepare(root=process.cwd(),target=path.resolve(root,'../Domora')){
  root=realpathSync(root);target=path.resolve(target);
  if(!existsSync(path.join(root,'.git')))git(root,['init','-b','prod']);
  const branch=git(root,['branch','--show-current']);

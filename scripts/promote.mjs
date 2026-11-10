@@ -1,6 +1,6 @@
 import { resolveInstance,git,run } from './instance.mjs';
 import path from 'node:path';
-const prod=resolveInstance('prod'),devRoot=path.resolve(prod.root,'../Domora-razvoj');
+const prod=resolveInstance('prod'),devRoot=path.resolve(prod.root,'../Domora');
 resolveInstance('razvoj',devRoot);
 const clean=root=>{if(git(root,['status','--porcelain']))throw new Error('Najprej commitaj ali uredi nedokončane spremembe v '+root);};
 clean(prod.root);clean(devRoot);
