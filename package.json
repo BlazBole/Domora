@@ -1,0 +1,54 @@
+{
+  "name": "domora",
+  "version": "1.2.0",
+  "private": true,
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "prisma generate && next build",
+    "start": "next start --hostname 0.0.0.0 --port 4387",
+    "check": "prisma generate && next typegen && tsc --noEmit",
+    "test": "node --import tsx --test tests/*.test.ts tests/*.test.mjs",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "setup": "node scripts/setup.mjs",
+    "backup": "node scripts/backup.mjs",
+    "restore": "node scripts/restore.mjs",
+    "test:integration": "prisma generate && node tests/run-integrations.mjs",
+    "prod:start": "node scripts/runtime.mjs prod start",
+    "prod:stop": "node scripts/runtime.mjs prod stop",
+    "prod:deploy": "node scripts/runtime.mjs prod deploy",
+    "dev:start": "node scripts/runtime.mjs razvoj start",
+    "dev:stop": "node scripts/runtime.mjs razvoj stop",
+    "dev:check": "node scripts/runtime.mjs razvoj check",
+    "worktrees": "node scripts/setup-worktrees.mjs"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "better-auth": "1.7.18",
+    "dotenv": "17.3.1",
+    "lucide-react": "0.577.0",
+    "next": "16.4.5",
+    "nodemailer": "10.3.1",
+    "pg": "8.16.3",
+    "prisma": "7.10.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.5.15",
+    "@electric-sql/pglite-socket": "0.2.18",
+    "@types/node": "24.10.0",
+    "@types/nodemailer": "7.0.11",
+    "@types/pg": "8.16.0",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "smtp-server": "3.21.3",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3"
+  }
+}

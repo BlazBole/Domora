@@ -1,0 +1,211 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+}
+model Household {
+  id String @id @default(cuid())
+  name String
+  createdAt DateTime @default(now())
+  users User[]
+  members HouseholdMember[]
+  categories Category[]
+  transactions Transaction[]
+  folders Folder[]
+  documents Document[]
+  recurring Recurring[]
+  audits Audit[]
+}
+model User {
+  id String @id
+  name String
+  email String @unique
+  emailVerified Boolean @default(false)
+  image String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  twoFactorEnabled Boolean @default(true)
+  householdId String
+  role String @default("MEMBER")
+  household Household @relation(fields:[householdId],references:[id],onDelete:Cascade)
+  sessions Session[]
+  accounts Account[]
+  twoFactor TwoFactor?
+}
+model Session {
+  id String @id
+  expiresAt DateTime
+  token String @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  @@index([userId])
+}
+model Account {
+  id String @id
+  accountId String
+  providerId String
+  userId String
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+  accessToken String?
+  refreshToken String?
+  idToken String?
+  accessTokenExpiresAt DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope String?
+  password String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([userId])
+}
+model Verification {
+  id String @id
+  identifier String
+  value String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([identifier])
+}
+model TwoFactor {
+  id String @id
+  secret String
+  backupCodes String
+  verified Boolean @default(true)
+  failedVerificationCount Int @default(0)
+  lockedUntil DateTime?
+  userId String @unique
+  user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+}
+model RateLimit {
+  id String @id @default(cuid())
+  key String @unique
+  count Int
+  lastRequest BigInt
+}
+model AppLimit {
+  key String @id
+  count Int @default(1)
+  expiresAt DateTime
+}
+model Category {
+  id String @id @default(cuid())
+  householdId String
+  household Household @relation(fields:[householdId],references:[id],onDelete:Cascade)
+  name String
+  kind String @default("EXPENSE")
+  color String @default("#3d7c6b")
+  budgetCents Int @default(0)
+  archived Boolean @default(false)
+  parentId String?
+  parent Category? @relation("CategoryTree",fields:[parentId],references:[id],onDelete:Restrict)
+  children Category[] @relation("CategoryTree")
+  transactions Transaction[]
+  recurring Recurring[]
+  @@index([householdId])
+}
+model Transaction {
+  id String @id @default(cuid())
+  householdId String
+  household Household @relation(fields:[householdId],references:[id],onDelete:Cascade)
+  title String
+  amountCents Int
+  kind String
+  status String @default("PAID")
+  date DateTime @db.Date
+  categoryId String
+  category Category @relation(fields:[categoryId],references:[id],onDelete:Restrict)
+  memberId String
+  member HouseholdMember @relation(fields:[memberId],references:[id],onDelete:Restrict)
+  payer String @default("")
+  notes String @default("")
+  recurringId String?
+  recurring Recurring? @relation(fields:[recurringId],references:[id],onDelete:SetNull)
+  occurrence DateTime? @db.Date
+  documents Document[]
+  createdAt DateTime @default(now())
+  @@unique([recurringId,occurrence])
+  @@index([householdId,date])
+}
+model Folder {
+  id String @id @default(cuid())
+  householdId String
+  household Household @relation(fields:[householdId],references:[id],onDelete:Cascade)
+  name String
+  parentId String?
+  parent Folder? @relation("FolderTree",fields:[parentId],references:[id],onDelete:Restrict)
+  children Folder[] @relation("FolderTree")
+  documents Document[]
+  @@index([householdId])
+}
+model Document {
+  id String @id @default(cuid())
+  householdId String
+  household Household @relation(fields:[householdId],references:[id],onDelete:Cascade)
+  folderId String
+  folder Folder @relation(fields:[folderId],references:[id],onDelete:Restrict)
+  title String
+  originalName String
+  storageKey String @unique
+  mime String
+  size Int
+  notes String @default("")
+  expiresAt DateTime? @db.Date
+  transactionId String?
+  transaction Transaction? @relation(fields:[transactionId],references:[id],onDelete:SetNull)
+  createdAt DateTime @default(now())
+  @@index([householdId,folderId])
+}
+model Recurring {
+  id String @id @default(cuid())
+  householdId String
+  household Household @relation(fields:[householdId],references:[id],onDelete:Cascade)
+  title String
+  amountCents Int
+  kind String @default("EXPENSE")
+  categoryId String
+  category Category @relation(fields:[categoryId],references:[id],onDelete:Restrict)
+  frequency String @default("MONTHLY")
+  nextDue DateTime @db.Date
+  anchorDay Int
+  memberId String
+  member HouseholdMember @relation(fields:[memberId],references:[id],onDelete:Restrict)
+  amountMode String @default("FIXED")
+  totalOccurrences Int?
+  completedOccurrences Int @default(0)
+  endDate DateTime? @db.Date
+  finished Boolean @default(false)
+  payer String @default("")
+  active Boolean @default(true)
+  transactions Transaction[]
+  @@index([householdId,nextDue])
+}
+model Audit {
+  id String @id @default(cuid())
+  householdId String
+  household Household @relation(fields:[householdId],references:[id],onDelete:Cascade)
+  actorId String
+  action String
+  target String
+  createdAt DateTime @default(now())
+  @@index([householdId,createdAt])
+}
+
+model HouseholdMember {
+  id String @id @default(cuid())
+  householdId String
+  household Household @relation(fields:[householdId],references:[id],onDelete:Cascade)
+  name String
+  normalizedName String
+  color String @default("#3d7c6b")
+  archived Boolean @default(false)
+  createdAt DateTime @default(now())
+  transactions Transaction[]
+  recurring Recurring[]
+  @@unique([householdId,normalizedName])
+  @@index([householdId])
+}

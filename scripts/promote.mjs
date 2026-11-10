@@ -1,0 +1,12 @@
+import { resolveInstance,git,run } from './instance.mjs';
+import path from 'node:path';
+const prod=resolveInstance('prod'),devRoot=path.resolve(prod.root,'../Domora-razvoj');
+resolveInstance('razvoj',devRoot);
+const clean=root=>{if(git(root,['status','--porcelain']))throw new Error('Najprej commitaj ali uredi nedokončane spremembe v '+root);};
+clean(prod.root);clean(devRoot);
+const checked=git(devRoot,['rev-parse','HEAD']);
+run(process.execPath,[path.join(devRoot,'scripts/runtime.mjs'),'razvoj','check'],{cwd:devRoot});
+clean(prod.root);clean(devRoot);if(checked!==git(devRoot,['rev-parse','HEAD']))throw new Error('Razvojna veja se je med testi spremenila. Ponovi preverjanje.');
+git(prod.root,['merge','--no-ff',checked,'-m','Merge tested razvoj into prod']);
+run(process.execPath,[path.join(prod.root,'scripts/runtime.mjs'),'prod','deploy'],{cwd:prod.root});
+console.log('Testirana veja je združena in produkcija posodobljena. Za GitHub izvedi git push origin prod.');

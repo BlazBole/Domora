@@ -1,0 +1,11 @@
+import { resolveInstance,compose } from './instance.mjs';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+const i=resolveInstance('prod');const file=process.argv[2];
+if(!file||!process.argv.includes('--confirm'))throw new Error('Obnova prepiše produkcijo: node scripts/restore.mjs backups/IME.tar.gz --confirm');
+if(path.dirname(path.resolve(file))!==path.join(i.root,'backups')||!existsSync(file)||!/^domora-[\w.-]+\.tar\.gz$/.test(path.basename(file)))throw new Error('Izberi kopijo iz produkcijske mape backups.');
+compose(i,['up','-d','--wait','database']);compose(i,['stop','app','backup']);compose(i,['build','backup','restore']);
+compose(i,['run','--rm','--no-deps','-e',`BACKUP_PROTECT=${path.basename(file)}`,'backup','--once']);
+compose(i,['run','--rm','--no-deps','restore',path.basename(file),'--confirm']);
+compose(i,['run','--rm','migrate']);compose(i,['up','-d','--wait','--wait-timeout','300','app','backup']);
+console.log('Produkcija je obnovljena. Razvoj ni bil spremenjen.');

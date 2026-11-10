@@ -1,0 +1,3 @@
+# Stari razvojni override je opuščen.
+# Uporabi samostojni compose.razvoj.yaml prek scripts/runtime.mjs.
+services: {}

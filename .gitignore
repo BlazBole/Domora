@@ -1,0 +1,18 @@
+node_modules/
+.next/
+.env
+.env.*
+!.env.example
+uploads/
+backups/
+*.tsbuildinfo
+*.log
+
+.domora-instance.json
+compose.dev.yaml
+
+# Generated separately by Next.js in each worktree
+next-env.d.ts
+*.zip
+
+.ci-*

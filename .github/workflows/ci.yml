@@ -1,0 +1,39 @@
+name: Domora checks
+on:
+  push:
+    branches: [razvoj, prod]
+  pull_request:
+    branches: [razvoj, prod]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: node scripts/setup.mjs --env prod
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run test:integration
+      - run: npm run build
+  docker-smoke:
+    needs: checks
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        environment: [prod, razvoj]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: node scripts/ci-smoke.mjs ${{ matrix.environment }}

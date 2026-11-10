@@ -1,0 +1,131 @@
+name: domora
+services:
+  database:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: domora
+      POSTGRES_DB: domora
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Najprej zaženi node scripts/setup.mjs}
+      TZ: Europe/Ljubljana
+    volumes:
+      - database_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U domora -d domora']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [internal]
+  migrate:
+    build: .
+    image: domora-app:prod
+    command: [sh, -c, 'node scripts/validate-env.mjs && npx prisma migrate deploy']
+    labels:
+      si.domora.environment: production
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://domora:${POSTGRES_PASSWORD}@database:5432/domora
+    depends_on:
+      database:
+        condition: service_healthy
+    networks: [internal]
+    restart: 'no'
+  storage-init:
+    build: .
+    image: domora-app:prod
+    user: '0:0'
+    command: [sh, -c, 'chown 1000:1000 /app/uploads && chmod 700 /app/uploads']
+    volumes:
+      - uploads_data:/app/uploads
+    network_mode: none
+    restart: 'no'
+  app:
+    build: .
+    image: domora-app:prod
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      DOMORA_ENV: production
+      DATABASE_URL: postgresql://domora:${POSTGRES_PASSWORD}@database:5432/domora
+      UPLOAD_DIR: /app/uploads
+      TZ: Europe/Ljubljana
+    command: [sh, -c, 'node scripts/validate-env.mjs && npm start']
+    ports:
+      - '${BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-4387}:4387'
+    volumes:
+      - uploads_data:/app/uploads
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      storage-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:4387/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    networks: [internal, external]
+  backup:
+    build: ./backup
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://domora:${POSTGRES_PASSWORD}@database:5432/domora
+      UPLOAD_DIR: /data/uploads
+      BACKUP_DIR: /data/backups
+      DOMORA_ENV: production
+      TZ: Europe/Ljubljana
+    volumes:
+      - uploads_data:/data/uploads:ro
+      - ./backups:/data/backups
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      storage-init:
+        condition: service_completed_successfully
+    networks: [internal]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+  restore:
+    profiles: [tools]
+    build: ./backup
+    entrypoint: [node, restore.mjs]
+    environment:
+      DATABASE_URL: postgresql://domora:${POSTGRES_PASSWORD}@database:5432/domora
+      UPLOAD_DIR: /data/uploads
+    volumes:
+      - uploads_data:/data/uploads
+      - ./backups:/data/backups:ro
+    depends_on:
+      database:
+        condition: service_healthy
+    networks: [internal]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+  reset:
+    profiles: [tools]
+    image: domora-app:prod
+    build: .
+    env_file: .env
+    environment:
+      DOMORA_ENV: production
+      DOMORA_RESET_TARGET: domora-local-production
+      DATABASE_URL: postgresql://domora:${POSTGRES_PASSWORD}@database:5432/domora
+      UPLOAD_DIR: /app/uploads
+    command: [node, scripts/wipe-prod-data.mjs]
+    volumes:
+      - uploads_data:/app/uploads
+    networks: [internal]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+volumes:
+  database_data:
+  uploads_data:
+networks:
+  internal:
+    internal: true
+  external:
