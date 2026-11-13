@@ -81,7 +81,7 @@ services:
       TZ: Europe/Ljubljana
     volumes:
       - uploads_data:/data/uploads:ro
-      - ./backups:/data/backups
+      - ../backups/domora-live:/data/backups
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -99,7 +99,7 @@ services:
       UPLOAD_DIR: /data/uploads
     volumes:
       - uploads_data:/data/uploads
-      - ./backups:/data/backups:ro
+      - ../backups/domora-live:/data/backups:ro
     depends_on:
       database:
         condition: service_healthy
