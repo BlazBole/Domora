@@ -52,7 +52,7 @@ services:
     restart: unless-stopped
     ports:
       - '127.0.0.1:${MAILPIT_PORT:-4389}:8025'
-    networks: [internal]
+    networks: [internal, external]
   app:
     image: domora-app:razvoj
     build:

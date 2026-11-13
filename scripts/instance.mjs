@@ -2,7 +2,7 @@ import { readFileSync, existsSync, realpathSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-export const instances={prod:{environment:'production',project:'domora',file:'compose.yaml',branch:'prod'},razvoj:{environment:'development',project:'domora-razvoj',file:'compose.razvoj.yaml',branch:'razvoj'}};
+export const instances={prod:{environment:'production',project:'domora',file:'compose.yaml',branch:'main'},razvoj:{environment:'development',project:'domora-razvoj',file:'compose.razvoj.yaml',branch:'develop'}};
 export function resolveInstance(mode,root=process.cwd(),{checkBranch=true}={}){
  const selected=instances[mode];if(!selected)throw new Error('Izberi prod ali razvoj.');
  root=realpathSync(root);
