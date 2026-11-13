@@ -4,7 +4,7 @@ import { mkdtemp, readdir, rm, cp, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 const file=process.argv[2];
-if(!process.argv.includes('--confirm')||!/^domora-[\w.-]+\.tar\.gz$/.test(file||''))throw new Error('Neveljavna kopija ali manjka --confirm.');
+if(!process.argv.includes('--confirm')||!/^(?:\d{4}-\d{2}-\d{2}\/)?domora-[\w.-]+\.tar\.gz$/.test(file||''))throw new Error('Neveljavna kopija ali manjka --confirm.');
 const archive=path.join('/data/backups',file),tmp=await mkdtemp(path.join(os.tmpdir(),'domora-restore-'));
 function run(cmd,args,env={}){return new Promise((resolve,reject)=>{const p=spawn(cmd,args,{stdio:['ignore','pipe','inherit'],env:{...process.env,...env}});let out='';p.stdout.on('data',d=>out+=d);p.on('error',reject);p.on('exit',c=>c===0?resolve(out):reject(new Error(`${cmd}: exit ${c}`)));});}
 try{

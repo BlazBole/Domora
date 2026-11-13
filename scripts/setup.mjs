@@ -24,5 +24,5 @@ if(existsSync('.env')){
 }
 if(!env.POSTGRES_PASSWORD||!env.BETTER_AUTH_SECRET)throw new Error('Obstoječa .env nima vseh skrivnosti. Ne generiraj jih znova za obstoječo bazo.');
 writeFileSync('.domora-instance.json',JSON.stringify({environment:selected.environment,project:selected.project},null,2)+'\n');
-if(mode==='prod')mkdirSync('backups',{recursive:true});
+if(mode==='prod')mkdirSync(path.resolve('..','backups','domora-live'),{recursive:true});
 console.log(`${mode}: ${env.APP_URL}`);if(mode==='razvoj')console.log(`Testna pošta: ${env.DEV_MAIL_URL}`);

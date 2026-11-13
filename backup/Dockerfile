@@ -3,6 +3,6 @@ RUN apk add --no-cache nodejs npm tar && addgroup -g 1000 domora && adduser -D -
 WORKDIR /backup-app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
-COPY run.mjs restore.mjs ./
+COPY run.mjs restore.mjs retention.mjs ./
 USER domora
 ENTRYPOINT ["node","run.mjs"]

@@ -7,6 +7,6 @@ clean(prod.root);clean(devRoot);
 const checked=git(devRoot,['rev-parse','HEAD']);
 run(process.execPath,[path.join(devRoot,'scripts/runtime.mjs'),'razvoj','check'],{cwd:devRoot});
 clean(prod.root);clean(devRoot);if(checked!==git(devRoot,['rev-parse','HEAD']))throw new Error('Razvojna veja se je med testi spremenila. Ponovi preverjanje.');
-git(prod.root,['merge','--no-ff',checked,'-m','Merge tested razvoj into prod']);
+git(prod.root,['merge','--no-ff',checked,'-m','Merge tested develop into main']);
 run(process.execPath,[path.join(prod.root,'scripts/runtime.mjs'),'prod','deploy'],{cwd:prod.root});
-console.log('Testirana veja je združena in produkcija posodobljena. Za GitHub izvedi git push origin prod.');
+console.log('Testirana veja je združena in produkcija posodobljena. Za GitHub izvedi git push origin main.');

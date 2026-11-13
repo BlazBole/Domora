@@ -1,9 +1,9 @@
 name: Domora checks
 on:
   push:
-    branches: [razvoj, prod]
+    branches: [develop, main]
   pull_request:
-    branches: [razvoj, prod]
+    branches: [develop, main]
 permissions:
   contents: read
 jobs:
