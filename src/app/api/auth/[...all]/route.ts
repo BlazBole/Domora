@@ -16,7 +16,12 @@ async function handle(req:NextRequest){
       if(reader){try{while(true){const v=await reader.read();if(v.done)break;size+=v.value.length;if(size>10000){await reader.cancel();throw new HttpError(413,'Zahteva je prevelika.');}chunks.push(v.value);}}finally{reader.releaseLock();}}
       let value:Record<string,unknown>={};try{value=size?JSON.parse(Buffer.concat(chunks).toString()):{};if(!value||typeof value!=='object'||Array.isArray(value))throw new Error();}catch{throw new HttpError(400,'Neveljavna zahteva.');}
       if(path.startsWith('two-factor/'))value.trustDevice=false;
-      if(path==='update-user')value={name:value.name};
+      if(path==='change-password')value.revokeOtherSessions=true;
+      if(path==='update-user'){
+        if(typeof value.name!=='string'||!value.name.trim()||value.name.trim().length>80)throw new HttpError(400,'Vnesi ime do 80 znakov.');
+        value={name:value.name.trim()};
+      }
+      if(path==='request-password-reset')value.redirectTo='/reset-password';
       const h=new Headers(req.headers);h.delete('content-length');h.set('content-type','application/json');
       req=new NextRequest(req.url,{method:'POST',headers:h,body:JSON.stringify(value)});
     }

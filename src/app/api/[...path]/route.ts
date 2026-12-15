@@ -1,3 +1,4 @@
+import { safeFilename, completeUpload } from '@/lib/domain';
 import { NextRequest, NextResponse } from 'next/server';
 import { Client } from 'pg';
 import { randomUUID } from 'node:crypto';
@@ -115,20 +116,22 @@ async function handle(req:NextRequest,ctx:{params:Promise<{path:string[]}>}){
         await db.folder.findFirstOrThrow({where:{id:input.folderId,householdId}});
         if(input.transactionId)await db.transaction.findFirstOrThrow({where:{id:input.transactionId,householdId}});
         const file=form.get('file');if(!(file instanceof File)||!file.size||file.size>20*1024*1024)throw new HttpError(400,'Izberi PDF ali sliko do 20 MB.');
-        const bytes=Buffer.from(await file.arrayBuffer());const mime=fileType(bytes);if(!mime)throw new HttpError(400,'Podprti so PDF, JPG, PNG in WebP.');
+        const bytes=Buffer.from(await file.arrayBuffer());const mime=fileType(bytes);if(!mime||!completeUpload(bytes,mime))throw new HttpError(400,'Podprti so PDF, JPG, PNG in WebP.');
         const storageKey=randomUUID();await mkdir(uploadRoot(),{recursive:true,mode:0o700});
         await writeFile(path.join(/*turbopackIgnore: true*/ uploadRoot(),storageKey),bytes,{flag:'wx',mode:0o600});
         let documentSaved=false;
         try{
-          const saved=await db.document.create({data:{...input,expiresAt:input.expiresAt?dateValue.parse(input.expiresAt):null,householdId,storageKey,mime,size:file.size,originalName:file.name.slice(0,200)}});
+          const saved=await db.document.create({data:{...input,expiresAt:input.expiresAt?dateValue.parse(input.expiresAt):null,householdId,storageKey,mime,size:file.size,originalName:safeFilename(file.name,mime)}});
           documentSaved=true;
           await log('Dodan dokument',saved.title);return json({id:saved.id});
         }catch(e){if(!documentSaved)await unlink(path.join(/*turbopackIgnore: true*/ uploadRoot(),storageKey)).catch(()=>{});throw e;}
       }
       if(method==='GET'&&id){
-        const doc=await db.document.findFirstOrThrow({where:record});const bytes=await readFile(path.join(/*turbopackIgnore: true*/ uploadRoot(),doc.storageKey));
+        const doc=await db.document.findFirstOrThrow({where:record});
+        if(!/^[a-f0-9-]{36}$/i.test(doc.storageKey))throw new HttpError(404,'Datoteka ni na voljo.');
+        const bytes=await readFile(path.join(/*turbopackIgnore: true*/ uploadRoot(),doc.storageKey));
         await log('Prenesen dokument',doc.title);
-        return new NextResponse(bytes,{headers:{'Content-Type':doc.mime,'Content-Disposition':`attachment; filename="dokument"; filename*=UTF-8''${encodeURIComponent(doc.originalName).replaceAll("'",'%27')}`,'Content-Length':String(bytes.length),'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
+        return new NextResponse(bytes,{headers:{'Content-Type':doc.mime,'Content-Disposition':`attachment; filename="dokument"; filename*=UTF-8''${encodeURIComponent(safeFilename(doc.originalName,doc.mime)).replaceAll("'",'%27')}`,'Content-Length':String(bytes.length),'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
       }
       if(method==='PATCH'){
         const input=z.object({title:text,folderId:z.string(),notes:z.string().max(3000),expiresAt:z.string().nullable(),transactionId:z.string().nullable()}).parse(await body(req));
@@ -136,7 +139,7 @@ async function handle(req:NextRequest,ctx:{params:Promise<{path:string[]}>}){
         const saved=await db.document.update({where:record,data:{...input,expiresAt:input.expiresAt?dateValue.parse(input.expiresAt):null}});await log('Spremenjen dokument',saved.title);return json({ok:true});
       }
       if(method==='DELETE'){
-        const old=await db.document.delete({where:record});await unlink(path.join(/*turbopackIgnore: true*/ uploadRoot(),old.storageKey)).catch(()=>{});await log('Izbrisan dokument',old.title);return json({ok:true});
+        const old=await db.document.delete({where:record});if(/^[a-f0-9-]{36}$/i.test(old.storageKey))await unlink(path.join(/*turbopackIgnore: true*/ uploadRoot(),old.storageKey)).catch(()=>{});await log('Izbrisan dokument',old.title);return json({ok:true});
       }
     }
     if(resource==='recurring'){
@@ -198,6 +201,7 @@ async function handle(req:NextRequest,ctx:{params:Promise<{path:string[]}>}){
     }
     if(resource==='household'&&method==='PATCH'){owner();const input=z.object({name:text}).parse(await body(req));await db.household.update({where:{id:householdId},data:input});await log('Preimenovano gospodinjstvo',input.name);return json({ok:true});}
     if(resource==='export'&&method==='GET'){
+      await limit('export:'+u.id,10);
       const rows=await db.transaction.findMany({where:scope,include:{category:true,member:true},orderBy:{date:'asc'}});
       const csv='\ufeff'+[['Datum','Naziv','Vrsta','Status','Znesek EUR','Postavka','Družinski član','Opomba'],...rows.map(t=>[t.date.toISOString().slice(0,10),t.title,t.kind==='INCOME'?'Prihodek':'Odhodek',t.status==='PAID'?(t.kind==='INCOME'?'Prejeto':'Plačano'):'Predvideno',(t.amountCents/100).toFixed(2).replace('.',','),t.category.name,t.member.name,t.notes])].map(r=>r.map(csvCell).join(';')).join('\r\n');
       return new NextResponse(csv,{headers:{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="domora-transakcije.csv"','Cache-Control':'no-store'}});
@@ -207,7 +211,7 @@ async function handle(req:NextRequest,ctx:{params:Promise<{path:string[]}>}){
     if(e instanceof HttpError)return json({error:e.message},e.status);
     if(e instanceof z.ZodError)return json({error:e.issues[0]?.message||'Preveri vnesene podatke.'},400);
     if(e instanceof Prisma.PrismaClientKnownRequestError){if(e.code==='P2025')return json({error:'Zapis ne obstaja ali nimaš dostopa.'},404);if(e.code==='P2002')return json({error:'Tak zapis že obstaja.'},409);if(e.code==='P2003')return json({error:'Postavka ali mapa je v uporabi. Najprej premakni ali odstrani povezane vnose.'},409);}
-    console.error('Domora API:',e instanceof Error?e.message:'unknown');
+    console.error('Domora API:',e instanceof Error?e.name:'unknown');
     return json({error:'Operacija ni uspela. Preveri podatke oziroma dnevnike aplikacije.'},500);
   }finally{if(writeLock){await writeLock.query('SELECT pg_advisory_unlock_shared(43874388)').catch(()=>{});await writeLock.end().catch(()=>{});}}
 }

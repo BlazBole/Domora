@@ -3,6 +3,11 @@ WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates && rm -rf /var/lib/apt/lists/*
 FROM base AS development
+# The worktree test runs git init and git worktree in a temporary directory.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git \
+    && git --version \
+    && rm -rf /var/lib/apt/lists/*
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
