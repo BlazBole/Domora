@@ -7,3 +7,12 @@ test('Mesečne obveznosti ohranijo izvirni dan po februarju',()=>{const feb=next
 test('CSV prepreči formule in pravilno ubeži narekovaje',()=>{assert.equal(csvCell('=HYPERLINK("x")'),'"\'=HYPERLINK(""x"")"');assert.equal(csvCell('navaden;vnos'),'"navaden;vnos"');});
 test('Tip priponke se preverja po vsebini',()=>{assert.equal(fileType(Buffer.from('%PDF-1.7 test')),'application/pdf');assert.equal(fileType(Buffer.from('<svg onload=alert(1)>')),null);assert.equal(fileType(Buffer.from('<script>test</script>')),null);});
 test('Podmape vključujejo vse ravni brez neskončnih ciklov',()=>{const rows=[{id:'a',parentId:null},{id:'b',parentId:'a'},{id:'c',parentId:'b'},{id:'d',parentId:null}];assert.deepEqual([...folderDescendants(rows,'a')],['a','b','c']);assert.equal(folderDescendants([{id:'a',parentId:'b'},{id:'b',parentId:'a'}],'a').size,2);});
+
+import {safeFilename,completeUpload,categorySchema} from '../src/lib/domain';
+test('Prenos uporablja končnico preverjene vsebine, odstrani poti in obrat smeri',()=>{
+ assert.equal(safeFilename('../Račun\u202e.exe','application/pdf'),'Račun.pdf');
+ assert.equal(completeUpload(Buffer.from('%PDF-1.7\ntruncated'),'application/pdf'),false);
+ assert.equal(completeUpload(Buffer.from('%PDF-1.7\nx\n%%EOF'),'application/pdf'),true);
+ assert.equal(csvCell('\u200b=1+1'),"\"'\u200b=1+1\"");
+ assert.equal(categorySchema.parse({name:'Dom',kind:'EXPENSE',color:'#112233',budget:'0.00'}).budget,0);
+});

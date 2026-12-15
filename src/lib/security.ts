@@ -4,6 +4,9 @@ import { auth } from './auth';
 import { db } from './db';
 export class HttpError extends Error { constructor(public status:number,message:string){super(message);} }
 export function assertOrigin(req:NextRequest){
+  const site=req.headers.get('sec-fetch-site');
+  const callback=req.method==='GET'&&req.nextUrl.pathname.startsWith('/api/auth/reset-password/');
+  if(!callback && (site==='cross-site'||site==='same-site'))throw new HttpError(403,'Odpri Domoro na njenem naslovu.');
   if(!['GET','HEAD','OPTIONS'].includes(req.method)&&req.headers.get('origin')!==new URL(process.env.APP_URL||'http://localhost:4387').origin)throw new HttpError(403,'Zahteva ni dovoljena. Osveži stran.');
 }
 export function secretMatches(a:string,b:string){return !!b&&timingSafeEqual(createHash('sha256').update(a).digest(),createHash('sha256').update(b).digest());}
